@@ -1,9 +1,7 @@
 //! Pastel-goth theming for the settings window, derived from the app icon:
 //! soft lavender/pink with dark accents. Applied as an egui `Style`.
 
-use eframe::egui::{
-    self, Color32, CornerRadius, FontFamily, FontId, Stroke, TextStyle, Visuals,
-};
+use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Stroke, TextStyle, Visuals};
 
 use crate::settings::ThemeMode;
 
@@ -117,10 +115,19 @@ pub(crate) fn apply(ctx: &egui::Context, mode: ThemeMode) -> Palette {
     style.spacing.slider_width = 220.0;
     style.spacing.interact_size.y = 26.0;
     style.text_styles = [
-        (TextStyle::Heading, FontId::new(20.0, FontFamily::Proportional)),
+        (
+            TextStyle::Heading,
+            FontId::new(20.0, FontFamily::Proportional),
+        ),
         (TextStyle::Body, FontId::new(14.0, FontFamily::Proportional)),
-        (TextStyle::Button, FontId::new(14.0, FontFamily::Proportional)),
-        (TextStyle::Small, FontId::new(11.5, FontFamily::Proportional)),
+        (
+            TextStyle::Button,
+            FontId::new(14.0, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Small,
+            FontId::new(11.5, FontFamily::Proportional),
+        ),
         (
             TextStyle::Monospace,
             FontId::new(13.0, FontFamily::Monospace),

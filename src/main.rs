@@ -92,8 +92,14 @@ fn run() -> AppResult<()> {
         "Don't Be So Loud",
         native_options,
         Box::new(move |cc| {
-            let app =
-                VolumeGuardApp::new(cc, shared, ui_tx, icon_rgba, (icon_w, icon_h), !start_minimized)?;
+            let app = VolumeGuardApp::new(
+                cc,
+                shared,
+                ui_tx,
+                icon_rgba,
+                (icon_w, icon_h),
+                !start_minimized,
+            )?;
             Ok(Box::new(app))
         }),
     )

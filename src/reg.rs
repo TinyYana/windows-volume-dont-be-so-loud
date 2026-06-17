@@ -1,11 +1,11 @@
 //! Minimal Windows registry string helpers, shared by the auto-start and
 //! notification-branding modules so neither has to repeat the unsafe FFI.
 
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
     HKEY, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW,
     RegDeleteValueW, RegOpenKeyExW, RegSetValueExW,
 };
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows_core::PCWSTR;
 
 use crate::AppResult;
@@ -74,7 +74,12 @@ pub(crate) fn set_string(
     let data_bytes =
         unsafe { std::slice::from_raw_parts(data_w.as_ptr().cast::<u8>(), data_w.len() * 2) };
 
-    unsafe { check(RegSetValueExW(key.0, name_ptr, 0, REG_SZ, Some(data_bytes)), "RegSetValueExW") }
+    unsafe {
+        check(
+            RegSetValueExW(key.0, name_ptr, 0, REG_SZ, Some(data_bytes)),
+            "RegSetValueExW",
+        )
+    }
 }
 
 /// Deletes a value under `root\subkey`. Missing key/value is treated as success.
@@ -82,15 +87,7 @@ pub(crate) fn delete_value(root: HKEY, subkey: &str, value_name: &str) -> AppRes
     let subkey_w = wide(subkey);
     let mut handle = HKEY::default();
 
-    let open = unsafe {
-        RegOpenKeyExW(
-            root,
-            PCWSTR(subkey_w.as_ptr()),
-            0,
-            KEY_WRITE,
-            &mut handle,
-        )
-    };
+    let open = unsafe { RegOpenKeyExW(root, PCWSTR(subkey_w.as_ptr()), 0, KEY_WRITE, &mut handle) };
     if open == ERROR_FILE_NOT_FOUND {
         return Ok(());
     }

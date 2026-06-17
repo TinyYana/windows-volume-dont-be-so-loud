@@ -30,7 +30,13 @@ impl UserNotifier {
 
     /// Notifies the user that the volume was clamped, as a Windows toast with a
     /// `MessageBox` fallback. No-op when notifications are disabled.
-    pub(crate) fn volume_clamped(&self, previous: f32, limit: f32, reason: AppEvent, enabled: bool) {
+    pub(crate) fn volume_clamped(
+        &self,
+        previous: f32,
+        limit: f32,
+        reason: AppEvent,
+        enabled: bool,
+    ) {
         report_debug_message(&format!(
             "volume {:.0}% exceeded limit {:.0}% during {}; clamped",
             previous * 100.0,

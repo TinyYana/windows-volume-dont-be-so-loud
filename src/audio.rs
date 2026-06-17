@@ -27,9 +27,7 @@ pub(crate) fn create_device_enumerator() -> windows_core::Result<IMMDeviceEnumer
     unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
 }
 
-fn endpoint_volume(
-    enumerator: &IMMDeviceEnumerator,
-) -> windows_core::Result<IAudioEndpointVolume> {
+fn endpoint_volume(enumerator: &IMMDeviceEnumerator) -> windows_core::Result<IAudioEndpointVolume> {
     let endpoint = unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole)? };
     unsafe { endpoint.Activate(CLSCTX_ALL, None) }
 }
@@ -41,10 +39,7 @@ pub(crate) fn read_volume(enumerator: &IMMDeviceEnumerator) -> AppResult<f32> {
 }
 
 /// Clamps the endpoint to `limit` if it is currently louder.
-pub(crate) fn apply_limit(
-    enumerator: &IMMDeviceEnumerator,
-    limit: f32,
-) -> AppResult<ClampOutcome> {
+pub(crate) fn apply_limit(enumerator: &IMMDeviceEnumerator, limit: f32) -> AppResult<ClampOutcome> {
     let volume = endpoint_volume(enumerator)?;
     let current = unsafe { volume.GetMasterVolumeLevelScalar()? };
 

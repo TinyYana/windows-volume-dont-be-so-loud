@@ -57,8 +57,7 @@ impl VolumeGuardApp {
 
         // A crisp small avatar for the header.
         let avatar_img = image::imageops::resize(&source, 128, 128, FilterType::Lanczos3);
-        let color_image =
-            egui::ColorImage::from_rgba_unmultiplied([128, 128], avatar_img.as_raw());
+        let color_image = egui::ColorImage::from_rgba_unmultiplied([128, 128], avatar_img.as_raw());
         let avatar =
             cc.egui_ctx
                 .load_texture("app-avatar", color_image, egui::TextureOptions::LINEAR);
@@ -195,9 +194,10 @@ impl VolumeGuardApp {
     fn header(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             if let Some(avatar) = &self.avatar {
-                let image = egui::Image::from_texture(egui::load::SizedTexture::from_handle(avatar))
-                    .fit_to_exact_size(egui::vec2(46.0, 46.0))
-                    .corner_radius(egui::CornerRadius::same(23));
+                let image =
+                    egui::Image::from_texture(egui::load::SizedTexture::from_handle(avatar))
+                        .fit_to_exact_size(egui::vec2(46.0, 46.0))
+                        .corner_radius(egui::CornerRadius::same(23));
                 ui.add(image);
             }
             ui.add_space(4.0);
@@ -244,7 +244,9 @@ impl VolumeGuardApp {
         let (label, color) = self.status_descriptor();
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Now {:.0}%", current * 100.0)).color(self.palette.weak));
+            ui.label(
+                RichText::new(format!("Now {:.0}%", current * 100.0)).color(self.palette.weak),
+            );
             ui.label(RichText::new("•").color(self.palette.weak));
             ui.label(RichText::new(label).strong().color(color));
         });

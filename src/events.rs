@@ -50,7 +50,10 @@ impl AppEvent {
     pub(crate) fn wants_retries(self) -> bool {
         matches!(
             self,
-            Self::Startup | Self::PowerResume | Self::DefaultDeviceChanged | Self::DeviceStateChanged
+            Self::Startup
+                | Self::PowerResume
+                | Self::DefaultDeviceChanged
+                | Self::DeviceStateChanged
         )
     }
 }
