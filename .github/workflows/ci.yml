@@ -3,7 +3,19 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - README.md
+      - README.zh-TW.md
+      - CONTRIBUTION.md
+      - .github/ISSUE_TEMPLATE/**
+      - .github/pull_request_template.md
   pull_request:
+    paths-ignore:
+      - README.md
+      - README.zh-TW.md
+      - CONTRIBUTION.md
+      - .github/ISSUE_TEMPLATE/**
+      - .github/pull_request_template.md
   workflow_dispatch:
 
 env:
