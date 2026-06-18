@@ -1,0 +1,111 @@
+name: "Bug report / 錯誤回報"
+description: "Report volume guard, tray, notification, autostart, or settings issues / 回報音量限制、tray、通知、開機啟動或設定問題"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        謝謝回報。這個 app 會碰到真實 Windows 音訊裝置、tray、registry 和 sleep/resume，所以請盡量把「什麼時候發生」寫清楚。
+
+        Thanks for reporting. This app touches real Windows audio devices, tray behavior, registry state, and sleep/resume events, so timing and device context matter.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: "發生了什麼？ / What happened?"
+      description: "先講結果，不用急著猜原因。 / Start with the result. You do not need to guess the cause."
+      placeholder: "例如：從睡眠喚醒後，音量被 Windows 拉到 100%，app 沒有把它壓回 20%。 / Example: after resume, Windows raised volume to 100% and the app did not clamp it back to 20%."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "重現步驟 / Steps to reproduce"
+      description: "如果不是每次都會發生，也請寫大概頻率。 / If it is intermittent, mention the rough frequency."
+      placeholder: |
+        1. 設定音量上限為 20% / Set the limit to 20%
+        2. 關閉視窗，讓 app 留在 tray / Close the window and leave the app in the tray
+        3. 讓電腦睡眠 / Put the PC to sleep
+        4. 喚醒後播放聲音 / Resume and play audio
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "預期結果 / Expected behavior"
+      placeholder: "音量應該被壓回 20%，並且只出現一次通知。 / Volume should be clamped to 20%, with only one notification."
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: "實際結果 / Actual behavior"
+      placeholder: "實際音量、通知、tray、設定視窗發生了什麼？ / What happened to the volume, notification, tray, or settings window?"
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: "App 版本或 commit / App version or commit"
+      placeholder: "v0.2.0 / commit hash / 自行 build 的分支 / locally built branch"
+    validations:
+      required: false
+
+  - type: input
+    id: windows-version
+    attributes:
+      label: "Windows 版本 / Windows version"
+      placeholder: "Windows 11 24H2 / Windows 10 22H2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: "你怎麼執行 app？ / How did you run the app?"
+      options:
+        - "Release 下載的 exe / Release exe"
+        - "自己 cargo build --release / Locally built with cargo build --release"
+        - "cargo run"
+        - "其他，寫在補充資訊 / Other, describe below"
+    validations:
+      required: true
+
+  - type: textarea
+    id: audio-context
+    attributes:
+      label: "音訊裝置與情境 / Audio device and context"
+      description: "Windows 對不同裝置、resume、藍牙、HDMI 的行為可能不一樣。 / Windows can behave differently across devices, resume, Bluetooth, and HDMI."
+      placeholder: |
+        - 裝置 / Device: 藍牙耳機 / USB DAC / HDMI 螢幕 / 內建喇叭
+        - 發生時機 / Timing: 睡眠喚醒 / 切換預設裝置 / 開機啟動 / 手動拉音量
+        - 是否使用耳機或外接音訊設備 / Headphones or external audio device:
+    validations:
+      required: true
+
+  - type: textarea
+    id: settings
+    attributes:
+      label: "相關設定 / Related settings"
+      description: "請不要貼個人路徑或敏感資訊。只需要跟問題有關的欄位。 / Do not paste personal paths or sensitive data. Only include relevant fields."
+      placeholder: |
+        limit: 0.2
+        guard_enabled: true
+        notifications_enabled: true
+        start_with_windows: true
+        language: Auto
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: "補充資訊 / Extra context"
+      description: "截圖、錯誤訊息、你已經試過的 workaround，都可以放這裡。 / Screenshots, error messages, and attempted workarounds can go here."
+    validations:
+      required: false

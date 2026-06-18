@@ -1,0 +1,66 @@
+name: "Feature request / 功能提議"
+description: "Suggest a small, focused improvement / 提議一個小而清楚的改進"
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        這個專案會刻意維持小。好的 feature 不一定要很大，它只要能讓「避免 Windows 突然爆音量」這件事更可靠、更不打擾，就很值得討論。
+
+        This project is intentionally small. A good feature does not need to be large; it just needs to make "avoid sudden Windows volume blasts" more reliable or less annoying.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "你遇到的使用情境 / Use case"
+      description: "先講情境和痛點，暫時不用急著指定 UI 或實作。 / Describe the situation and pain first. The UI or implementation can come later."
+      placeholder: "例如：我在接 USB DAC 後，Windows 偶爾會把預設裝置音量重設，現在只能手動確認。 / Example: after plugging in a USB DAC, Windows sometimes resets volume and I have to check manually."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "你希望它怎麼改善？ / What improvement do you want?"
+      description: "可以寫你心中的做法，也可以只寫你希望使用者最後感受到什麼。 / You can describe an implementation idea, or simply the user outcome you want."
+      placeholder: "例如：希望 app 在裝置切換後能更快重新套用限制，或能在設定裡看見目前 guard 狀態。 / Example: re-apply the limit faster after device changes, or show current guard status in settings."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: scope-check
+    attributes:
+      label: "範圍確認 / Scope check"
+      description: "不是要把想法縮小到沒味道，而是先確認它還像這個 app。 / This is not about making the idea bland; it is about keeping the app recognizable."
+      options:
+        - label: "這個提議主要和預設播放裝置的音量上限、通知、tray、設定或開機啟動有關。 / This is mainly about the default playback device volume limit, notifications, tray, settings, or autostart."
+          required: true
+        - label: "這不是要把 app 變成完整音訊 mixer、跨平台工具、service 或 driver。 / This does not turn the app into a full audio mixer, cross-platform tool, service, or driver."
+          required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "你試過的替代方式 / Alternatives tried"
+      description: "如果目前有 workaround，也請寫。這能幫忙判斷改動值不值得進主線。 / If you have a workaround, mention it. It helps judge whether this belongs in the main app."
+      placeholder: "例如：目前只能關掉藍牙再重開，或每次 resume 後手動拉回音量。 / Example: I currently reconnect Bluetooth or manually lower volume after every resume."
+    validations:
+      required: false
+
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: "可能的取捨 / Possible tradeoffs"
+      description: "如果你已經想到副作用，先寫出來。 / If you already see a downside, write it down early."
+      placeholder: "例如：可能會多一個進階選項；可能需要新的 Windows API feature；可能不容易自動測。 / Example: it may add an Advanced option, require a new Windows API feature, or be hard to test automatically."
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: "補充資訊 / Extra context"
+      description: "截圖、相關文件、相似工具的行為，都可以放這裡。 / Screenshots, references, and similar tool behavior can go here."
+    validations:
+      required: false
