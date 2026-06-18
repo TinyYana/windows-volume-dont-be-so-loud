@@ -1,9 +1,74 @@
 //! Pastel-goth theming for the settings window, derived from the app icon:
 //! soft lavender/pink with dark accents. Applied as an egui `Style`.
 
-use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Stroke, TextStyle, Visuals};
+use std::sync::Arc;
+
+use eframe::egui::{
+    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
+    Visuals,
+};
 
 use crate::settings::ThemeMode;
+
+/// Registers Windows system fonts as fallbacks so non-Latin glyphs render
+/// instead of tofu boxes — egui's bundled fonts cover Latin/emoji only, missing
+/// both Chinese and several UI symbols (✓ ▶ ⏸ ☕ ♡). Best-effort: whatever isn't
+/// found is skipped, and English still works. Call once at startup, before
+/// [`apply`].
+pub(crate) fn install_fonts(ctx: &egui::Context) {
+    let Some(fonts_dir) =
+        std::env::var_os("SystemRoot").map(|root| std::path::PathBuf::from(root).join("Fonts"))
+    else {
+        return;
+    };
+
+    let mut fonts = FontDefinitions::default();
+    let mut fallbacks: Vec<String> = Vec::new();
+
+    // First available CJK font for Chinese glyphs (Latin keeps the bundled look).
+    const CJK: &[&str] = &[
+        "msjh.ttc",   // Microsoft JhengHei (Traditional Chinese)
+        "msyh.ttc",   // Microsoft YaHei (covers CJK)
+        "simsun.ttc", // SimSun (older fallback)
+    ];
+    for file in CJK {
+        if register(&mut fonts, &fonts_dir, file) {
+            fallbacks.push((*file).to_string());
+            break;
+        }
+    }
+    // Segoe UI Symbol covers the dingbats/symbols (✓ ▶ ⏸ ☕ ♡) the CJK and
+    // bundled fonts miss.
+    if register(&mut fonts, &fonts_dir, "seguisym.ttf") {
+        fallbacks.push("seguisym.ttf".to_string());
+    }
+
+    if fallbacks.is_empty() {
+        return;
+    }
+    // Append as last-resort fallbacks; egui resolves each glyph through the
+    // first font in the family that has it.
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        let list = fonts.families.entry(family).or_default();
+        list.extend(fallbacks.iter().cloned());
+    }
+
+    ctx.set_fonts(fonts);
+}
+
+/// Reads a font file from `dir` and registers it under its filename. Returns
+/// whether it was loaded. Index 0 selects the first face of a `.ttc` collection.
+fn register(fonts: &mut FontDefinitions, dir: &std::path::Path, file: &str) -> bool {
+    match std::fs::read(dir.join(file)) {
+        Ok(bytes) => {
+            fonts
+                .font_data
+                .insert(file.to_string(), Arc::new(FontData::from_owned(bytes)));
+            true
+        }
+        Err(_) => false,
+    }
+}
 
 /// A small set of named colors the layout reuses for secondary text and accents
 /// (egui derives the rest of the widget colors from these).

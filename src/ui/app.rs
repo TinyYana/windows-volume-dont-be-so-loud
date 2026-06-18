@@ -5,7 +5,11 @@
 //! controls; rarely-touched options live under a collapsed "Advanced" section.
 
 use std::{
-    sync::mpsc::Sender,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::Sender,
+    },
     time::{Duration, Instant},
 };
 
@@ -15,6 +19,7 @@ use image::imageops::FilterType;
 use crate::{
     autostart,
     events::AppEvent,
+    i18n::{Language, LanguagePref},
     notify::report_debug_error,
     settings::{self, PauseState, Settings, SharedHandle, ThemeMode},
     ui::{
@@ -33,8 +38,12 @@ pub(crate) struct VolumeGuardApp {
     /// Editable mirror of the persisted settings.
     settings: Settings,
     palette: Palette,
+    /// Resolved UI language (recomputed when the preference changes).
+    lang: Language,
     avatar: Option<egui::TextureHandle>,
     tray: Tray,
+    /// Set by the single-instance waiter when a second launch asks us to surface.
+    show_requested: Arc<AtomicBool>,
     window_visible: bool,
     quitting: bool,
 }
@@ -47,9 +56,13 @@ impl VolumeGuardApp {
         icon_rgba: Vec<u8>,
         icon_size: (u32, u32),
         start_visible: bool,
+        show_requested: Arc<AtomicBool>,
     ) -> crate::AppResult<Self> {
         let settings = shared.settings.lock().unwrap().clone();
+        // Load a CJK-capable system font before theming so Chinese text renders.
+        theme::install_fonts(&cc.egui_ctx);
         let palette = theme::apply(&cc.egui_ctx, settings.theme);
+        let lang = settings.language.resolve();
 
         let (icon_w, icon_h) = icon_size;
         let source = image::RgbaImage::from_raw(icon_w, icon_h, icon_rgba)
@@ -65,7 +78,7 @@ impl VolumeGuardApp {
         // A 32px icon for the tray.
         let tray_img = image::imageops::resize(&source, 32, 32, FilterType::Lanczos3);
         let tray_icon = tray_icon::Icon::from_rgba(tray_img.into_raw(), 32, 32)?;
-        let tray = Tray::new(tray_icon, "Don't Be So Loud")?;
+        let tray = Tray::new(tray_icon, "Don't Be So Loud", lang)?;
 
         // Drive repaints from a background tick so the tray stays responsive and
         // the status keeps refreshing even when the window is hidden.
@@ -82,8 +95,10 @@ impl VolumeGuardApp {
             event_tx,
             settings,
             palette,
+            lang,
             avatar: Some(avatar),
             tray,
+            show_requested,
             window_visible: start_visible,
             quitting: false,
         })
@@ -137,6 +152,13 @@ impl VolumeGuardApp {
         self.apply_settings();
     }
 
+    fn set_language(&mut self, pref: LanguagePref) {
+        self.settings.language = pref;
+        self.lang = pref.resolve();
+        self.tray.set_language(self.lang);
+        self.apply_settings();
+    }
+
     fn show_window(&mut self, ctx: &egui::Context) {
         self.window_visible = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
@@ -170,22 +192,20 @@ impl VolumeGuardApp {
 
     /// Status label and color, derived from the durable + transient state.
     fn status_descriptor(&self) -> (String, Color32) {
+        let s = self.lang.strings();
         if !self.settings.guard_enabled {
-            return ("Guarding off".to_string(), self.palette.weak);
+            return (s.guarding_off.to_string(), self.palette.weak);
         }
         match *self.shared.pause.lock().unwrap() {
-            PauseState::Active => ("Guarding ✓".to_string(), self.palette.accent_strong),
-            PauseState::Paused => ("Paused".to_string(), self.palette.weak),
+            PauseState::Active => (s.guarding_on.to_string(), self.palette.accent_strong),
+            PauseState::Paused => (s.paused.to_string(), self.palette.weak),
             PauseState::Allowing { until } => {
                 let now = Instant::now();
                 if now >= until {
-                    ("Guarding ✓".to_string(), self.palette.accent_strong)
+                    (s.guarding_on.to_string(), self.palette.accent_strong)
                 } else {
                     let secs = (until - now).as_secs();
-                    (
-                        format!("Allowing louder · {:02}:{:02}", secs / 60, secs % 60),
-                        self.palette.accent,
-                    )
+                    (self.lang.allowing_countdown(secs), self.palette.accent)
                 }
             }
         }
@@ -210,7 +230,7 @@ impl VolumeGuardApp {
                         .color(self.palette.text),
                 );
                 ui.label(
-                    RichText::new("keeping your ears safe ♡")
+                    RichText::new(self.lang.strings().tagline)
                         .size(12.0)
                         .color(self.palette.weak),
                 );
@@ -220,7 +240,7 @@ impl VolumeGuardApp {
 
     fn primary_control(&mut self, ui: &mut egui::Ui) {
         ui.label(
-            RichText::new("Volume limit")
+            RichText::new(self.lang.strings().volume_limit)
                 .size(15.0)
                 .strong()
                 .color(self.palette.text),
@@ -244,17 +264,16 @@ impl VolumeGuardApp {
         let (label, color) = self.status_descriptor();
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(format!("Now {:.0}%", current * 100.0)).color(self.palette.weak),
-            );
+            ui.label(RichText::new(self.lang.now_percent(current)).color(self.palette.weak));
             ui.label(RichText::new("•").color(self.palette.weak));
             ui.label(RichText::new(label).strong().color(color));
         });
     }
 
     fn secondary_controls(&mut self, ui: &mut egui::Ui) {
+        let s = self.lang.strings();
         if ui
-            .checkbox(&mut self.settings.guard_enabled, "Guard my volume")
+            .checkbox(&mut self.settings.guard_enabled, s.guard_my_volume)
             .changed()
         {
             self.apply_settings();
@@ -262,14 +281,14 @@ impl VolumeGuardApp {
         if ui
             .checkbox(
                 &mut self.settings.notifications_enabled,
-                "Windows notifications",
+                s.windows_notifications,
             )
             .changed()
         {
             self.apply_settings();
         }
         if ui
-            .checkbox(&mut self.settings.start_with_windows, "Start with Windows")
+            .checkbox(&mut self.settings.start_with_windows, s.start_with_windows)
             .changed()
         {
             self.update_autostart();
@@ -281,13 +300,20 @@ impl VolumeGuardApp {
             ui.horizontal(|ui| {
                 let paused = matches!(*self.shared.pause.lock().unwrap(), PauseState::Paused);
                 if ui
-                    .button(if paused { "▶  Resume" } else { "⏸  Pause" })
+                    .button(if paused {
+                        s.resume_button
+                    } else {
+                        s.pause_button
+                    })
                     .clicked()
                 {
                     self.toggle_pause();
                 }
                 if ui
-                    .button(format!("☕  Allow {} min", self.settings.allowance_minutes))
+                    .button(
+                        self.lang
+                            .allow_minutes_button(self.settings.allowance_minutes),
+                    )
                     .clicked()
                 {
                     self.allow_louder();
@@ -297,19 +323,20 @@ impl VolumeGuardApp {
     }
 
     fn advanced(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        egui::CollapsingHeader::new("Advanced")
+        let s = self.lang.strings();
+        egui::CollapsingHeader::new(s.advanced)
             .default_open(false)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Theme");
+                    ui.label(s.theme);
                     if ui
-                        .selectable_label(self.settings.theme == ThemeMode::Light, "Light")
+                        .selectable_label(self.settings.theme == ThemeMode::Light, s.theme_light)
                         .clicked()
                     {
                         self.set_theme(ctx, ThemeMode::Light);
                     }
                     if ui
-                        .selectable_label(self.settings.theme == ThemeMode::Dark, "Dark")
+                        .selectable_label(self.settings.theme == ThemeMode::Dark, s.theme_dark)
                         .clicked()
                     {
                         self.set_theme(ctx, ThemeMode::Dark);
@@ -317,13 +344,36 @@ impl VolumeGuardApp {
                 });
 
                 ui.horizontal(|ui| {
-                    ui.label("Allowance");
+                    ui.label(s.language);
+                    let pref = self.settings.language;
+                    if ui
+                        .selectable_label(pref == LanguagePref::Auto, s.language_auto)
+                        .clicked()
+                    {
+                        self.set_language(LanguagePref::Auto);
+                    }
+                    if ui
+                        .selectable_label(pref == LanguagePref::English, "English")
+                        .clicked()
+                    {
+                        self.set_language(LanguagePref::English);
+                    }
+                    if ui
+                        .selectable_label(pref == LanguagePref::ChineseTraditional, "中文")
+                        .clicked()
+                    {
+                        self.set_language(LanguagePref::ChineseTraditional);
+                    }
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label(s.allowance);
                     if ui
                         .add(
                             egui::DragValue::new(&mut self.settings.allowance_minutes)
                                 .speed(1.0)
                                 .range(1..=240)
-                                .suffix(" min"),
+                                .suffix(s.minutes_suffix),
                         )
                         .changed()
                     {
@@ -331,13 +381,13 @@ impl VolumeGuardApp {
                     }
                 });
 
-                if ui.button("Open settings folder").clicked() {
+                if ui.button(s.open_settings_folder).clicked() {
                     let _ = std::process::Command::new("explorer")
                         .arg(crate::paths::app_data_dir())
                         .spawn();
                 }
                 ui.add_space(2.0);
-                if ui.button("Quit Don't Be So Loud").clicked() {
+                if ui.button(s.quit_app).clicked() {
                     self.begin_quit();
                 }
             });
@@ -348,6 +398,11 @@ impl eframe::App for VolumeGuardApp {
     // Runs before each `ui`, and also while the window is hidden whenever a
     // repaint is requested, so the tray stays responsive in the background.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // A second launch asked us to surface (single-instance focus).
+        if self.show_requested.swap(false, Ordering::SeqCst) {
+            self.show_window(ctx);
+        }
+
         for command in self.tray.poll() {
             self.handle_tray(command, ctx);
         }
@@ -368,22 +423,28 @@ impl eframe::App for VolumeGuardApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         egui::CentralPanel::default().show_inside(ui, |ui| {
-            ui.add_space(4.0);
-            self.header(ui);
-            ui.add_space(12.0);
-            self.primary_control(ui);
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(8.0);
-            self.secondary_controls(ui);
-            ui.add_space(8.0);
-            self.advanced(ui, &ctx);
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new("Closing the window keeps me running in the tray.")
-                    .size(11.0)
-                    .color(self.palette.weak),
-            );
+            // Scroll so an expanded "Advanced" section (or a shrunk window) can
+            // always reach every control.
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.add_space(4.0);
+                    self.header(ui);
+                    ui.add_space(12.0);
+                    self.primary_control(ui);
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.add_space(8.0);
+                    self.secondary_controls(ui);
+                    ui.add_space(8.0);
+                    self.advanced(ui, &ctx);
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(self.lang.strings().footer_hint)
+                            .size(11.0)
+                            .color(self.palette.weak),
+                    );
+                });
         });
     }
 }
