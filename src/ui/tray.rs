@@ -1,10 +1,13 @@
 //! System-tray icon and menu. Kept thin: it builds the tray, drains the global
 //! event channels, and reports user intent back as [`TrayCommand`] values.
 
+use std::cell::Cell;
+
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 use crate::AppResult;
+use crate::i18n::Language;
 
 /// What the user asked for via the tray.
 #[derive(Clone, Copy, Debug)]
@@ -25,19 +28,27 @@ pub(crate) struct Tray {
     // Field order matters: the TrayIcon is dropped first so the icon is removed
     // before the menu items.
     _icon: TrayIcon,
+    open_item: MenuItem,
     pause_item: MenuItem,
+    allow_item: MenuItem,
+    quit_item: MenuItem,
     open_id: MenuId,
     pause_id: MenuId,
     allow_id: MenuId,
     quit_id: MenuId,
+    /// Current language, so `set_paused` picks the right wording and
+    /// `set_language` can relabel every item live.
+    lang: Cell<Language>,
+    paused: Cell<bool>,
 }
 
 impl Tray {
-    pub(crate) fn new(icon: Icon, tooltip: &str) -> AppResult<Self> {
-        let open = MenuItem::new("Open settings", true, None);
-        let pause = MenuItem::new("Pause guarding", true, None);
-        let allow = MenuItem::new("Allow louder for a while", true, None);
-        let quit = MenuItem::new("Quit", true, None);
+    pub(crate) fn new(icon: Icon, tooltip: &str, lang: Language) -> AppResult<Self> {
+        let s = lang.strings();
+        let open = MenuItem::new(s.tray_open, true, None);
+        let pause = MenuItem::new(s.tray_pause, true, None);
+        let allow = MenuItem::new(s.tray_allow, true, None);
+        let quit = MenuItem::new(s.tray_quit, true, None);
 
         let menu = Menu::new();
         menu.append(&open)?;
@@ -58,7 +69,12 @@ impl Tray {
             pause_id: pause.id().clone(),
             allow_id: allow.id().clone(),
             quit_id: quit.id().clone(),
+            open_item: open,
             pause_item: pause,
+            allow_item: allow,
+            quit_item: quit,
+            lang: Cell::new(lang),
+            paused: Cell::new(false),
             _icon: tray,
         })
     }
@@ -96,10 +112,23 @@ impl Tray {
 
     /// Updates the pause menu entry to reflect whether guarding is paused.
     pub(crate) fn set_paused(&self, paused: bool) {
-        self.pause_item.set_text(if paused {
-            "Resume guarding"
+        self.paused.set(paused);
+        let s = self.lang.get().strings();
+        self.pause_item
+            .set_text(if paused { s.tray_resume } else { s.tray_pause });
+    }
+
+    /// Relabels every menu entry for a new language.
+    pub(crate) fn set_language(&self, lang: Language) {
+        self.lang.set(lang);
+        let s = lang.strings();
+        self.open_item.set_text(s.tray_open);
+        self.allow_item.set_text(s.tray_allow);
+        self.quit_item.set_text(s.tray_quit);
+        self.pause_item.set_text(if self.paused.get() {
+            s.tray_resume
         } else {
-            "Pause guarding"
+            s.tray_pause
         });
     }
 }

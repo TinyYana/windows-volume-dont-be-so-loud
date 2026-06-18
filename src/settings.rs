@@ -9,7 +9,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AppResult, config, paths};
+use crate::{AppResult, config, i18n::LanguagePref, paths};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ThemeMode {
@@ -32,6 +32,8 @@ pub(crate) struct Settings {
     pub theme: ThemeMode,
     /// Minutes granted by the "allow louder" action.
     pub allowance_minutes: u64,
+    /// UI language; `Auto` follows the OS UI language.
+    pub language: LanguagePref,
 }
 
 impl Default for Settings {
@@ -44,6 +46,7 @@ impl Default for Settings {
             start_with_windows: true,
             theme: ThemeMode::Light,
             allowance_minutes: 10,
+            language: LanguagePref::Auto,
         }
     }
 }

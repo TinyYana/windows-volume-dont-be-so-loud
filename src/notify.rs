@@ -11,31 +11,45 @@ use windows::Win32::{
 };
 use windows_core::PCWSTR;
 
-use crate::{branding, events::AppEvent};
+use crate::{branding, events::AppEvent, i18n::Language};
 
-/// Collapse bursts of clamp events (a resume can fire several) into one toast.
+/// Burst floor: even on the rare repeated rising edge, never toast more than
+/// once per this window (a resume can fire several clamps in a row).
 const DEBOUNCE: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub(crate) struct UserNotifier {
     last_notified: Arc<Mutex<Option<Instant>>>,
+    /// Whether the most recent guard check found the volume still clamped.
+    /// Notifications fire only on the rising edge (not-clamped → clamped).
+    was_clamping: Arc<Mutex<bool>>,
 }
 
 impl UserNotifier {
     pub(crate) fn new() -> Self {
         Self {
             last_notified: Arc::new(Mutex::new(None)),
+            was_clamping: Arc::new(Mutex::new(false)),
         }
     }
 
+    /// Re-arms the notifier: the next clamp counts as a fresh rising edge.
+    /// Called by the guard whenever the volume is observed at or below the limit.
+    pub(crate) fn cleared(&self) {
+        *self.was_clamping.lock().unwrap() = false;
+    }
+
     /// Notifies the user that the volume was clamped, as a Windows toast with a
-    /// `MessageBox` fallback. No-op when notifications are disabled.
+    /// `MessageBox` fallback. Fires only on the rising edge so sitting above the
+    /// limit (or repeated clamps during one episode) does not re-toast. No-op
+    /// when notifications are disabled.
     pub(crate) fn volume_clamped(
         &self,
         previous: f32,
         limit: f32,
         reason: AppEvent,
         enabled: bool,
+        lang: Language,
     ) {
         report_debug_message(&format!(
             "volume {:.0}% exceeded limit {:.0}% during {}; clamped",
@@ -44,7 +58,14 @@ impl UserNotifier {
             reason.label()
         ));
 
-        if !enabled {
+        let rising_edge = {
+            let mut clamping = self.was_clamping.lock().unwrap();
+            let edge = !*clamping;
+            *clamping = true;
+            edge
+        };
+
+        if !enabled || !rising_edge {
             return;
         }
 
@@ -57,13 +78,8 @@ impl UserNotifier {
             *last = Some(now);
         }
 
-        let title = "Volume turned down".to_string();
-        let body = format!(
-            "It reached {:.0}% during {} and was reset to {:.0}%.",
-            previous * 100.0,
-            reason.label(),
-            limit * 100.0
-        );
+        let title = lang.toast_title().to_string();
+        let body = lang.toast_body(previous, reason, limit);
 
         let spawn_result = thread::Builder::new()
             .name("volume-limit-notification".to_string())

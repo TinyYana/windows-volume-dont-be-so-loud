@@ -22,8 +22,15 @@ back down whenever it creeps above a limit you choose.
 - **Live threshold.** Drag the slider and the new limit takes effect immediately — no restart.
 - **Pause & temporary allowance.** Pause guarding indefinitely, or "Allow louder for N minutes"
   when you actually want it loud — from the window *or* the tray menu, without quitting.
-- **Native Windows notifications.** A toast (with the app's icon) tells you when the volume was
-  turned down. Falls back to a dialog if toasts are unavailable.
+- **Quiet, once-per-spike notifications.** A toast (with the app's icon) tells you when the volume
+  was turned down — once per spike, not on every check while you sit above the limit. Falls back to
+  a dialog if toasts are unavailable.
+- **Bilingual UI.** English and Traditional Chinese (繁體中文). Defaults to your Windows language;
+  switch it any time under **Advanced → Language**.
+- **Resizable window.** Drag the edges or scroll — an expanded **Advanced** section always stays
+  reachable.
+- **Single instance.** Launching it again doesn't pile up background copies; it just brings the
+  existing window to the front.
 - **Starts with Windows.** Enabled by default so the guard is always there; toggle it off anytime.
 - **Self-contained.** A single `.exe` with the icon embedded. Settings live in `%APPDATA%`.
 
@@ -73,6 +80,7 @@ Use **Advanced → Open settings folder** in the window to jump there. Fields:
 | `start_with_windows` | Launch with Windows (per-user `Run` key). |
 | `theme` | `Light` or `Dark`. |
 | `allowance_minutes` | Minutes granted by "Allow louder". |
+| `language` | UI language: `Auto` (follow Windows), `English`, or `ChineseTraditional`. |
 
 On a fresh install the starting limit is seeded from the legacy `volume-limit.txt`
 (or the `WINDOWS_VOLUME_DONT_BE_SO_LOUD_LIMIT` environment variable) if present; after that the
@@ -97,3 +105,12 @@ GUI is the source of truth.
   the *system* raised the volume, so it never auto-allows a spike — that's the whole point.
 - Force-killing the process (instead of using **Quit**) can leave a ghost tray icon until you
   hover over it; this is normal Windows behavior.
+
+## Icon
+
+The app icon (`assets/icon.png`) was **generated with AI image tools**. It ships under the same
+license as the code, but its origin is disclosed here in case that matters for your use.
+
+## License
+
+[MIT](LICENSE) © TinyYana.

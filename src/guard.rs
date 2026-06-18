@@ -58,12 +58,13 @@ fn handle_event(
     notifier: &UserNotifier,
     event: AppEvent,
 ) {
-    let (limit, guard_enabled, notifications_enabled) = {
+    let (limit, guard_enabled, notifications_enabled, lang) = {
         let settings = shared.settings.lock().unwrap();
         (
             settings.limit,
             settings.guard_enabled,
             settings.notifications_enabled,
+            settings.language.resolve(),
         )
     };
 
@@ -95,7 +96,12 @@ fn handle_event(
                         limit,
                         event,
                         notifications_enabled,
+                        lang,
                     );
+                } else {
+                    // Volume settled at or below the limit: re-arm for the next
+                    // rising edge so a later spike notifies again.
+                    notifier.cleared();
                 }
                 // After a clamp the live volume is the limit itself.
                 Some(if outcome.clamped {
@@ -110,6 +116,9 @@ fn handle_event(
             }
         }
     } else {
+        // Not enforcing: re-arm so re-enabling the guard notifies on the next
+        // clamp rather than treating it as a continuation.
+        notifier.cleared();
         match audio::read_volume(enumerator) {
             Ok(volume) => Some(volume),
             Err(error) => {

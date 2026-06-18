@@ -40,5 +40,5 @@ than claiming it works.
 
 ## Git
 
-Don't commit or push unless asked. The default branch is `master`. End commit
+Don't commit or push unless asked. The default branch is `main`. End commit
 messages with the required `Co-Authored-By` trailer.

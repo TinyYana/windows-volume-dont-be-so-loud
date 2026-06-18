@@ -6,13 +6,19 @@ mod branding;
 mod config;
 mod events;
 mod guard;
+mod i18n;
+mod instance;
 mod notify;
 mod paths;
 mod reg;
 mod settings;
 mod ui;
 
-use std::{error::Error, sync::mpsc, thread};
+use std::{
+    error::Error,
+    sync::{Arc, atomic::AtomicBool, mpsc},
+    thread,
+};
 
 use eframe::egui;
 
@@ -41,6 +47,14 @@ fn main() {
 fn run() -> AppResult<()> {
     // The auto-start entry launches with this flag so boot is quiet.
     let start_minimized = std::env::args().any(|arg| arg == "--minimized");
+
+    // Single instance: if one is already running, ask it to show its window and
+    // bow out. Otherwise hold the guard for the whole process.
+    let show_requested = Arc::new(AtomicBool::new(false));
+    let _instance = match instance::acquire(show_requested.clone())? {
+        Some(guard) => guard,
+        None => return Ok(()),
+    };
 
     // Toast branding is best-effort; the guard still runs without it.
     if let Err(error) = branding::init() {
@@ -73,8 +87,8 @@ fn run() -> AppResult<()> {
     let viewport = egui::ViewportBuilder::default()
         .with_title("Don't Be So Loud")
         .with_inner_size([360.0, 480.0])
-        .with_min_inner_size([340.0, 360.0])
-        .with_resizable(false)
+        .with_min_inner_size([320.0, 320.0])
+        .with_resizable(true)
         .with_visible(!start_minimized)
         .with_icon(egui::IconData {
             rgba: icon_rgba.clone(),
@@ -99,6 +113,7 @@ fn run() -> AppResult<()> {
                 icon_rgba,
                 (icon_w, icon_h),
                 !start_minimized,
+                show_requested,
             )?;
             Ok(Box::new(app))
         }),
