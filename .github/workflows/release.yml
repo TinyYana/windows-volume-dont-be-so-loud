@@ -1,10 +1,13 @@
 name: Release
 
-# Tag a commit to ship a build:
-#   git tag v0.1.0 && git push origin v0.1.0
-# Or run this workflow manually and pass the tag.
+# Triggers:
+#   1. Push to main/master – derives tag from Cargo.toml version, creates/updates
+#      the matching GitHub Release automatically.
+#   2. Push a version tag (v*) – uses the tag directly (manual ship path).
+#   3. workflow_dispatch – pass any tag string for an ad-hoc release.
 on:
   push:
+    branches: [main, master]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -40,8 +43,12 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            # Branch push: derive tag from version in Cargo.toml
+            version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)"/\1/')
+            echo "tag=v${version}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Package zip
