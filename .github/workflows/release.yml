@@ -1,13 +1,13 @@
 name: Release
 
 # Triggers:
-#   1. Push to main/master – derives tag from Cargo.toml version, creates/updates
+#   1. Push to main – derives tag from Cargo.toml version, creates/updates
 #      the matching GitHub Release automatically.
 #   2. Push a version tag (v*) – uses the tag directly (manual ship path).
 #   3. workflow_dispatch – pass any tag string for an ad-hoc release.
 on:
   push:
-    branches: [main, master]
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:

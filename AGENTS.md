@@ -56,6 +56,8 @@ Rules that keep this safe:
 | `main.rs` | Arg parse (`--minimized`), branding init, settings load, autostart reconcile, spawn guard thread, run eframe. Holds `APP_ICON_PNG`. |
 | `settings.rs` | `Settings` (serde) + load/save to `%APPDATA%`; `Shared`, `PauseState`, `Status`. |
 | `guard.rs` | The enforcement loop (see above). |
+| `instance.rs` | Single-instance named mutex + a named event so a second launch focuses the running window instead of duplicating. |
+| `i18n.rs` | Bilingual (EN / 繁中) string table, `Language`/`LanguagePref`, and OS-language detection. Used by `ui/*`, `notify.rs`, `guard.rs`. |
 | `audio.rs` | COM enumerator + `read_volume` / `apply_limit` primitives. No UI/notify logic. |
 | `events.rs` | `AppEvent` + the `IMMNotificationClient` and power-resume registrations. |
 | `notify.rs` | Toast (with `MessageBox` fallback) + debounce; debug logging helpers. |
